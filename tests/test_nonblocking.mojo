@@ -271,23 +271,25 @@ def _check_flag_is_cleared(v12: Bool) raises:
 
 
 def _check_many_records(v12: Bool) raises:
-    # 1 MiB in 64 records, drained with try_recv while the peer keeps sending.
+    # 1 MiB in 64 records. One record is sent, then drained with try_recv: a
+    # socketpair buffer can be as small as 200 KB on Linux, so sending it all
+    # before reading would block this single thread.
     var p = Pair()
-    p.grow_buffers(2 * 1048576)
+    p.grow_buffers(262144)  # macOS defaults to ~8 KB, less than one record
     var s = _sock(v12, p.mine)
     var chunk = _filled(16384, 0x61)
+    var total = 0
     for i in range(64):
         send_all(p.peer, _rec(v12, UInt64(i), CTYPE_APPLICATION_DATA, chunk))
-    var total = 0
-    var empties = 0
-    while total < 64 * 16384:
-        var got = s.try_recv(65536)
-        if len(got) == 0:
-            empties += 1
-            if empties > 3:
-                raise Error("stuck at " + String(total) + " bytes")
-            continue
-        total += len(got)
+        var polls = 0
+        while total < (i + 1) * 16384:
+            var got = s.try_recv(65536)
+            if len(got) == 0:
+                polls += 1
+                if polls > 1000:
+                    raise Error("stuck at " + String(total) + " bytes")
+                continue
+            total += len(got)
     p.close()
     if total != 64 * 16384:
         raise Error("got " + String(total) + " bytes")
