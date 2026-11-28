@@ -161,6 +161,7 @@ bulk() {  # bulk <mode> <max seconds>
 bulk recv_all 5
 bulk recv 5
 bulk small 10
+bulk try_recv 10
 
 # hostile <name> <mode> <expect> [upstream s_server args...]
 # expect: "ok:<page check>" (handshake must succeed) or "fail:<error text>"
