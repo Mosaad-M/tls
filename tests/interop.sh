@@ -17,6 +17,17 @@ FAILURES=0
 mojo build -I . tests/interop_client.mojo -o "$WORK/client" >/dev/null
 source tests/interop_certs.sh
 
+# wait_listening <port> <pid>: until s_server accepts connections (up to 15 s);
+# a fixed sleep failed 14 scenarios on a slow CI runner ("connect() failed").
+wait_listening() {
+    local i
+    for i in $(seq 1 150); do
+        kill -0 "$2" 2>/dev/null || return
+        (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return
+        sleep 0.1
+    done
+}
+
 # scenario <name> <page checks> <client args...> -- <s_server args...>
 # <page checks>: strings that must all appear in the -www status page,
 # separated by ";;" (e.g. "New, TLSv1.2, Cipher is X;;Shared groups: secp256r1").
@@ -30,7 +41,7 @@ scenario() {
     openssl s_server -accept "$PORT" -cert "${CERT:-$WORK/server.pem}" -key "${KEY:-$WORK/server.key}" \
         -www "$@" > "$WORK/server.log" 2>&1 &
     local server=$!
-    sleep 1
+    wait_listening "$PORT" "$server"
     if ! kill -0 "$server" 2>/dev/null; then
         echo "FAIL: $name (s_server did not start; port $PORT busy?)"
         sed 's/^/    server: /' "$WORK/server.log" | head -3
@@ -148,7 +159,7 @@ bulk() {  # bulk <mode> <max seconds>
     (cd "$WORK/www" && exec openssl s_server -accept "$PORT" -cert "$WORK/server.pem" -key "$WORK/server.key" \
         -WWW -quiet) > "$WORK/bulk_server.log" 2>&1 &
     local server=$!
-    sleep 1
+    wait_listening "$PORT" "$server"
     if "$WORK/client" "$PORT" "$CA_HEX" --bulk /bulk.bin "$BULK_SIZE" "$1" "$2" > "$WORK/bulk.txt" 2>&1; then
         echo "PASS: 32 MiB download, $1 ($(grep -o '[0-9]* MB/s' "$WORK/bulk.txt"))"
     else
