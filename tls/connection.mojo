@@ -133,6 +133,7 @@ comptime _EPIPE      : Int32 = 32
 comptime _EAGAIN     : Int32 = 35 if CompilationTarget.is_macos() else 11
 comptime _ECONNRESET : Int32 = 54 if CompilationTarget.is_macos() else 104
 comptime _MSG_NOSIGNAL : Int32 = 0x4000          # Linux; macOS uses SO_NOSIGPIPE
+comptime MSG_DONTWAIT  : Int32 = 0x80 if CompilationTarget.is_macos() else 0x40
 comptime _SOL_SOCKET   : Int32 = 0xFFFF if CompilationTarget.is_macos() else 1
 comptime _SO_NOSIGPIPE : Int32 = 0x1022          # macOS only
 comptime _SO_RCVTIMEO  : Int32 = 0x1006 if CompilationTarget.is_macos() else 20
@@ -184,15 +185,16 @@ def tls_set_timeout(fd: Int32, seconds: Int) raises:
     tls_set_timeout_ms(fd, min(seconds, 1_000_000_000) * 1000)
 
 
-def tls_read_into(fd: Int32, addr: Int, max_bytes: Int) raises -> Int:
+def tls_read_into(fd: Int32, addr: Int, max_bytes: Int, flags: Int32 = 0) raises -> Int:
     """Read up to max_bytes into memory at addr; returns the count, 0 at EOF.
 
-    Retries EINTR. A receive timeout (SO_RCVTIMEO) raises "tls: read timed
-    out"; any other failure raises "tls: tcp read failed (errno=N)".
+    Retries EINTR. A receive timeout (SO_RCVTIMEO), or no data yet with
+    flags=MSG_DONTWAIT, raises "tls: read timed out"; any other failure raises
+    "tls: tcp read failed (errno=N)".
     """
     while True:
         # Same argument types as the tcp package's recv()
-        var got = external_call["recv", Int](fd, addr, max_bytes, Int32(0))
+        var got = external_call["recv", Int](fd, addr, max_bytes, flags)
         if got >= 0:
             return got
         var err = _errno()

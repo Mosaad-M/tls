@@ -44,7 +44,7 @@ from crypto.record import (
 )
 from tls.connection import (
     tls13_after_server_hello, tls_cipher_from_suite, TlsKeys,
-    tls_tcp_read, tls_tcp_write, tls_read_into, tls_prepare_fd, tls_set_timeout, tls_set_timeout_ms,
+    tls_tcp_read, tls_tcp_write, tls_read_into, MSG_DONTWAIT, tls_prepare_fd, tls_set_timeout, tls_set_timeout_ms,
     tls_handle_incoming_alert, tls_send_plaintext_alert, tls_ec_keypair, HandshakeReader,
     ALERT_LEVEL_WARNING, ALERT_LEVEL_FATAL, ALERT_CLOSE_NOTIFY,
 )
@@ -213,6 +213,7 @@ struct TlsSocket(Movable):
     var _key_update_after: UInt64  # client records per key before a KeyUpdate
     var _seal_ak: AeadKey    # prepared record keys, reused across records
     var _open_ak: AeadKey
+    var _nowait: Bool        # try_recv in progress: reads must not block
 
     def __init__(out self, tcp_fd: Int32 = 0):
         self._fd     = tcp_fd
@@ -232,6 +233,7 @@ struct TlsSocket(Movable):
         self._key_update_after = UInt64(1) << 24
         self._seal_ak = AeadKey()
         self._open_ak = AeadKey()
+        self._nowait = False
         if tcp_fd > 0:
             tls_prepare_fd(tcp_fd)
 
@@ -252,6 +254,7 @@ struct TlsSocket(Movable):
         self._key_update_after = take._key_update_after
         self._seal_ak = take._seal_ak^
         self._open_ak = take._open_ak^
+        self._nowait = take._nowait
 
     def connect(
         mut self,
@@ -527,7 +530,10 @@ struct TlsSocket(Movable):
             var have = len(self._rx)
             if have + _RX_CHUNK > self._rx.capacity():
                 self._rx.reserve(have + _RX_CHUNK)
-            var got = tls_read_into(self._fd, Int(self._rx.unsafe_ptr()) + have, _RX_CHUNK)
+            var got = tls_read_into(
+                self._fd, Int(self._rx.unsafe_ptr()) + have, _RX_CHUNK,
+                MSG_DONTWAIT if self._nowait else Int32(0),
+            )
             if got == 0:
                 if have == 0:
                     raise Error("tls: connection closed without close_notify")
@@ -887,6 +893,47 @@ struct TlsSocket(Movable):
         var out = List[UInt8](capacity=give)
         self._buf_take(out, give)
         return out^
+
+    def try_recv(mut self, max_bytes: Int) raises -> List[UInt8]:
+        """Like recv, but never waits for the network: returns what is already
+        decrypted or can be read right now, and an empty list when no whole
+        record is available yet. Call it again when the descriptor is readable
+        (see fd) or when pending() is True. A partly received record is kept.
+
+        Errors are those of recv: an authenticated close ("tls: close_notify"),
+        a bare close, a truncated record, a failed record. max_bytes must be > 0.
+        A KeyUpdate that asks for a reply is answered with a blocking send.
+        """
+        if max_bytes <= 0:
+            raise Error("tls: try_recv needs max_bytes > 0")
+        self._nowait = True
+        try:
+            var out = self.recv(max_bytes)
+            self._nowait = False
+            return out^
+        except e:
+            self._nowait = False
+            if _sock_contains(String(e), "read timed out"):
+                return List[UInt8]()
+            raise e^
+
+    def pending(self) -> Bool:
+        """Whether try_recv would return data without reading the socket:
+        decrypted bytes are buffered, or a whole record is already in the
+        receive buffer. poll() on the descriptor cannot see either."""
+        if self._buf_avail() > 0 or self._failed.byte_length() > 0:
+            return True  # a failed socket answers try_recv with its error, without reading
+        var avail = len(self._rx) - self._rx_pos
+        if avail < 5:
+            return False
+        var p = self._rx_pos
+        var rlen = (Int(self._rx[p + 3]) << 8) | Int(self._rx[p + 4])
+        # an oversized header is an error try_recv raises without reading more
+        return rlen > 16640 or avail >= 5 + rlen
+
+    def fd(self) -> Int32:
+        """The socket descriptor, for poll()."""
+        return self._fd
 
     def recv_exact(mut self, n: Int) raises -> List[UInt8]:
         """Read exactly n decrypted bytes, looping until done. Memory grows

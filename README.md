@@ -12,7 +12,7 @@ With [mojo-pkg](https://github.com/Mosaad-M/mojo-pkg), add the dependency to
 
 ```toml
 [dependencies]
-tls = { git = "Mosaad-M/tls", version = ">=1.12.0" }
+tls = { git = "Mosaad-M/tls", version = ">=1.13.0" }
 tcp = { git = "Mosaad-M/tcp", version = ">=2.0.0" }   # optional: DNS + connect helper
 ```
 
@@ -94,6 +94,9 @@ struct TlsSocket(Movable):
     def send(mut self, data: List[UInt8]) raises -> Int
     def recv(mut self, max_bytes: Int) raises -> List[UInt8]                # up to max_bytes
     def recv_exact(mut self, n: Int) raises -> List[UInt8]                  # exactly n bytes
+    def try_recv(mut self, max_bytes: Int) raises -> List[UInt8]            # never waits; empty = nothing yet
+    def pending(self) -> Bool                          # try_recv would return data without reading the socket
+    def fd(self) -> Int32                              # the descriptor, for poll()
     def recv_all(mut self, max_size: Int = 16777216,                       # until close_notify
                  allow_truncation: Bool = False) raises -> List[UInt8]
     def close_notify_received(self) -> Bool            # authenticated end of stream seen
@@ -107,6 +110,14 @@ struct TlsSocket(Movable):
 def load_system_ca_bundle() raises -> List[X509Cert]
 def load_ca_bundle(path: String) raises -> List[X509Cert]   # any PEM file
 ```
+
+### Waiting on several connections
+
+`try_recv` returns what is already decrypted or can be read right now, and an empty list
+when no whole record has arrived. A partly received record is kept. To serve several
+connections from one thread, call `try_recv` on each connection whose `pending()` is true,
+`poll()` the `fd()` of the others, and call `try_recv` on those that become readable. Errors
+are those of `recv`. The handshake and `send` still block.
 
 ### End of stream
 

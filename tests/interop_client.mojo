@@ -85,6 +85,21 @@ def _bulk(port: Int, anchors: List[X509Cert], path: String, size: Int, mode: Str
                 if bad < 0 and chunk[i] != UInt8((got + i) % 251):
                     bad = got + i
             got += len(chunk)
+    elif mode == "try_recv":
+        # non-blocking reads: an empty result means nothing yet, so wait a little
+        var empties = 0
+        while got < size:
+            var chunk = tls.try_recv(65536)
+            if len(chunk) == 0:
+                empties += 1
+                _ = external_call["usleep", Int32](UInt32(200))
+                if empties > 200000:
+                    break
+                continue
+            for i in range(len(chunk)):
+                if bad < 0 and chunk[i] != UInt8((got + i) % 251):
+                    bad = got + i
+            got += len(chunk)
     else:  # small: pg-style 5 + 59 byte reads
         while got + 64 <= size:
             var h = tls.recv_exact(5)
