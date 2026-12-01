@@ -15,6 +15,8 @@
 #           Returns ALPN protocol selected by the server, or "" if not negotiated.
 #       def send(mut self, data: List[UInt8]) raises -> Int
 #       def recv(mut self, max_bytes: Int) raises -> List[UInt8]
+#       def ensure(mut self, n: Int) raises / def buffered(self) -> Span / def consume(mut self, n: Int) raises
+#           Read decrypted bytes in place: ensure n are buffered, look, consume.
 #       def recv_all(mut self, max_size: Int = 16*1024*1024,
 #                    allow_truncation: Bool = False) raises -> List[UInt8]
 #           Reads until an authenticated close_notify; a bare TCP close
@@ -956,6 +958,47 @@ struct TlsSocket(Movable):
                     )
             self._buf_take(out, min(self._buf_avail(), n - len(out)))
         return out^
+
+    def ensure(mut self, n: Int) raises:
+        """Block until at least n decrypted bytes are buffered (see buffered).
+
+        Reads whole records, so more than n bytes may end up buffered. The
+        unread bytes move to the front of the buffer when it must grow, so it
+        stays about n plus one record. Errors are those of recv_exact: a
+        close before n bytes raises, a read timeout leaves what arrived in
+        place, and the call can be repeated.
+        """
+        if self._buf_avail() >= n:
+            return
+        if self._buf_pos > 0:
+            var rest = List[UInt8](capacity=self._buf_avail() + 16640)
+            self._buf_take(rest, self._buf_avail())  # resets _buf when empty
+            self._buf = rest^
+            self._buf_pos = 0
+        while len(self._buf) < n:
+            var before = len(self._buf)
+            self._fill_checked()
+            if len(self._buf) == before:
+                raise Error(
+                    "tls: connection closed after "
+                    + String(before)
+                    + " of "
+                    + String(n)
+                    + " bytes"
+                )
+
+    def buffered(self) -> Span[UInt8, origin_of(self._buf)]:
+        """The decrypted bytes received and not yet read. The view ends at the
+        next call that reads, fills or consumes."""
+        return Span(self._buf)[self._buf_pos :]
+
+    def consume(mut self, n: Int) raises:
+        """Mark n buffered bytes as read (after looking at them with buffered)."""
+        if n < 0 or n > self._buf_avail():
+            raise Error("tls: consume past the buffered bytes")
+        self._buf_pos += n
+        if self._buf_pos == len(self._buf):
+            self._buf_reset()
 
     def recv_all(
         mut self, max_size: Int = 16777216, allow_truncation: Bool = False
