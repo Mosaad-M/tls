@@ -26,6 +26,7 @@ test-record = "mojo run -I . tests/test_record.mojo"
 test-record-eof = "mojo run -I . -I tests tests/test_record_eof.mojo"
 test-socket-io = "mojo run -I . -I tests tests/test_socket_io.mojo"
 test-nonblocking = "mojo run -I . -I tests tests/test_nonblocking.mojo"
+test-buffered = "mojo run -I . -I tests tests/test_buffered.mojo"
 test-ffi-compat = "mojo run -I . tests/test_ffi_compat.mojo"
 test-ca-bundle-env = "mojo run -I . tests/test_ca_bundle_env.mojo"
 test-ct-crypto = "mojo run -I . -I tests tests/test_ct_crypto.mojo"
@@ -79,7 +80,7 @@ test = { depends-on = [
   "test-bigint", "test-rsa", "test-curve25519", "test-p256", "test-p384",
   "test-asn1", "test-cert", "test-cert-sha384", "test-cert-hostname", "test-cert-chain", "test-cert-path",
   "test-base64", "test-pem", "test-random", "test-sha1", "test-ed25519",
-  "test-record", "test-record-eof", "test-socket-io", "test-nonblocking", "test-ffi-compat", "test-ct-crypto", "test-protocol", "test-review-fixes", "test-record12", "test-handshake",
+  "test-record", "test-record-eof", "test-socket-io", "test-nonblocking", "test-buffered", "test-ffi-compat", "test-ct-crypto", "test-protocol", "test-review-fixes", "test-record12", "test-handshake",
   "test-message", "test-message12", "test-prf", "test-alert",
   "test-psk-handshake", "test-session-ticket", "test-p256-sign",
   "test-message12-mtls", "test-rsa4096", "test-sha512-vec", "test-sha512-sigs", "test-std-compat", "test-aes-hw", "test-chacha-fast", "test-rsa-mont",

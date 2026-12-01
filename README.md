@@ -95,6 +95,9 @@ struct TlsSocket(Movable):
     def recv(mut self, max_bytes: Int) raises -> List[UInt8]                # up to max_bytes
     def recv_exact(mut self, n: Int) raises -> List[UInt8]                  # exactly n bytes
     def try_recv(mut self, max_bytes: Int) raises -> List[UInt8]            # never waits; empty = nothing yet
+    def ensure(mut self, n: Int) raises                # wait until n decrypted bytes are buffered
+    def buffered(self) -> Span[UInt8, ...]             # the buffered bytes, without a copy
+    def consume(mut self, n: Int) raises               # mark n buffered bytes as read
     def pending(self) -> Bool                          # try_recv would return data without reading the socket
     def fd(self) -> Int32                              # the descriptor, for poll()
     def recv_all(mut self, max_size: Int = 16777216,                       # until close_notify
@@ -118,6 +121,14 @@ when no whole record has arrived. A partly received record is kept. To serve sev
 connections from one thread, call `try_recv` on each connection whose `pending()` is true,
 `poll()` the `fd()` of the others, and call `try_recv` on those that become readable. Errors
 are those of `recv`. The handshake and `send` still block.
+
+### Reading without a copy
+
+`recv_exact` copies the bytes into a new list. A protocol that parses frames can instead call
+`ensure(n)`, look at `buffered()` (a view of the decrypted bytes, at least `n` of them),
+and then `consume(n)`. The view ends at the next call that reads, fills or consumes. A
+timeout or a close during `ensure` keeps what has arrived, and a close raises the same errors
+as `recv`.
 
 ### End of stream
 
