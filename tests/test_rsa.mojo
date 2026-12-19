@@ -182,7 +182,7 @@ def test_pkcs1_reject_padding_without_separator() raises:
     for _ in range(k - 2):
         sig.append(0xFF)
     var msg = _rsa_err(n, e, _msg_hash(), sig)
-    if msg.find("separator") < 0:
+    if not ("separator" in msg):
         raise Error("expected a missing-separator error, got '" + msg + "'")
 
 
@@ -195,7 +195,7 @@ def test_pkcs1_reject_tiny_modulus() raises:
     var sig = List[UInt8]()
     sig.append(0x00)
     var msg = _rsa_err(n, e, _msg_hash(), sig)
-    if msg.find("modulus too short") < 0:
+    if not ("modulus too short" in msg):
         raise Error("expected 'modulus too short', got '" + msg + "'")
 
 

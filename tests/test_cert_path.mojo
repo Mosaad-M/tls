@@ -81,7 +81,7 @@ def expect_reject(
         message = String(e)
     if message.byte_length() == 0:
         raise Error("accepted, expected rejection (" + why + ")")
-    if message.find(why) < 0:
+    if not (why in message):
         raise Error("rejected for the wrong reason: '" + message + "' (expected '" + why + "')")
 
 

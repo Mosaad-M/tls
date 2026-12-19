@@ -151,7 +151,7 @@ def _fails(mut s: TlsSocket, n: Int, why: String) raises:
         message = String(e)
     if message.byte_length() == 0:
         raise Error("ensure(" + String(n) + ") succeeded, expected an error containing '" + why + "'")
-    if message.find(why) < 0:
+    if not (why in message):
         raise Error("wrong error: '" + message + "' (expected '" + why + "')")
 
 
@@ -184,13 +184,13 @@ def _check_consume_limits(v12: Bool) raises:
         s.consume(4)
     except e:
         message = String(e)
-    if message.find("consume past") < 0:
+    if not ("consume past" in message):
         raise Error("consume(4) of 3 bytes: '" + message + "'")
     try:
         s.consume(-1)
         raise Error("consume(-1) succeeded")
     except e:
-        if String(e).find("consume past") < 0:
+        if not ("consume past" in String(e)):
             raise Error("consume(-1): '" + String(e) + "'")
     s.consume(3)
     if len(s.buffered()) != 0:

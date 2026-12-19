@@ -24,7 +24,7 @@ mojo build app.mojo $(cat .mojo_flags)
 Or clone the repository and build with `-I path/to/tls`. Release history is in
 [CHANGELOG.md](CHANGELOG.md).
 
-Requires Mojo >= 1.2.0 on linux-64 or osx-arm64. CI runs the tests on Mojo 1.2.0 and on
+Requires Mojo >= 1.2.0 on linux-64 or osx-arm64. Builds on Mojo 1.2.0 and 1.3.0. CI runs the tests on Mojo 1.2.0, on 1.3.0 and on
 the newest Mojo release.
 
 ### Using tls with other code

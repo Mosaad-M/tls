@@ -272,7 +272,7 @@ def _open_into_fails(rec: List[UInt8], cipher: UInt8, key: List[UInt8], iv: List
     try:
         _ = record_open_into(ak, cipher, key, iv, seq, Int(rec.unsafe_ptr()), len(rec), out)
     except e:
-        if String(e).find(want_msg) < 0:
+        if not (want_msg in String(e)):
             raise Error("wrong error: " + String(e))
         if out != _prefix():
             raise Error("out changed by a failed open (" + want_msg + ")")

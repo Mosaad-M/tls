@@ -990,7 +990,8 @@ struct TlsSocket(Movable):
     def buffered(self) -> Span[UInt8, origin_of(self._buf)]:
         """The decrypted bytes received and not yet read. The view ends at the
         next call that reads, fills or consumes."""
-        return Span(self._buf)[self._buf_pos :]
+        # rebind: Mojo 1.3 cannot prove the Span's origin is self._buf
+        return rebind[Span[UInt8, origin_of(self._buf)]](Span(self._buf))[self._buf_pos :]
 
     def consume(mut self, n: Int) raises:
         """Mark n buffered bytes as read (after looking at them with buffered)."""

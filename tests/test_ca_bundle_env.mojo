@@ -4,12 +4,15 @@ from tls.socket import load_system_ca_bundle, load_ca_bundle
 
 
 def _first_pem_block(bundle: String) raises -> String:
-    var start = bundle.find("-----BEGIN CERTIFICATE-----")
-    var end_marker = "-----END CERTIFICATE-----"
-    var end = bundle.find(end_marker, start)
-    if start < 0 or end < 0:
+    # split, not find: find returns Int on Mojo 1.2 and Optional[Int] on 1.3
+    var begin = String("-----BEGIN CERTIFICATE-----")
+    var end_marker = String("-----END CERTIFICATE-----")
+    if not (begin in bundle):
         raise Error("no certificate in the system bundle")
-    return String(bundle[byte=start : end + end_marker.byte_length()]) + "\n"
+    var after = String(bundle.split(begin)[1])
+    if not (end_marker in after):
+        raise Error("no certificate in the system bundle")
+    return begin + String(after.split(end_marker)[0]) + end_marker + "\n"
 
 
 def main() raises:

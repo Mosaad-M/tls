@@ -52,11 +52,11 @@ def main() raises:
     tls.connect("localhost", anchors)
     tls.set_timeout(20)
     var text = String()
-    while text.find("after-K") < 0:
+    while not ("after-K" in text):
         var chunk = tls.recv(4096)
         text += String(unsafe_from_utf8=chunk)
     for marker in ["hello", "after-k", "after-K"]:
-        if text.find(marker) < 0:
+        if not (marker in text):
             raise Error("missing '" + marker + "' in: " + text)
     var ping = String("ping-after-update\n")
     var b = List[UInt8]()

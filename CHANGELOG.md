@@ -4,6 +4,7 @@ Release history for tls. The README describes the current behaviour.
 
 ## Releases
 
+- 1.14.1: builds on Mojo 1.2.0 and 1.3.0. `buffered()` no longer fails to compile on 1.3.0.
 - 1.14.0: `ensure`, `buffered()` and `consume`, to read decrypted bytes without a copy.
 - 1.13.0: `try_recv`, `pending()` and `fd()`, for reading from several connections on one thread.
 - 1.12.0: `set_timeout_ms`.

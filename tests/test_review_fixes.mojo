@@ -60,7 +60,7 @@ def _cert_rejected(der: List[UInt8], why: String) raises:
         message = String(e)
     if message.byte_length() == 0:
         raise Error("certificate accepted, expected rejection (" + why + ")")
-    if message.find(why) < 0:
+    if not (why in message):
         raise Error("rejected for the wrong reason: '" + message + "' (expected '" + why + "')")
 
 
@@ -86,7 +86,7 @@ def test_empty_ec_point_rejected() raises:
         _ = asn1_parse_ec_spki(_unhex("3018301306072a8648ce3d020106082a8648ce3d030107030100"))
     except e:
         message = String(e)
-    if message.find("empty public point") < 0:
+    if not ("empty public point" in message):
         raise Error("empty EC point: '" + message + "'")
 
 
@@ -409,7 +409,7 @@ def test_record_and_alert_limits() raises:
         _long_alert()
     except e:
         message = String(e)
-    if message.find("decode_error") < 0:
+    if not ("decode_error" in message):
         raise Error("a 3-byte alert gave '" + message + "'")
 
 
