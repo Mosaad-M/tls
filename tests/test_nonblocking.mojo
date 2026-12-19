@@ -149,7 +149,7 @@ def _expect_error(mut s: TlsSocket, why: String) raises:
         message = String(e)
     if message.byte_length() == 0:
         raise Error("try_recv succeeded, expected error containing '" + why + "'")
-    if message.find(why) < 0:
+    if not (why in message):
         raise Error("wrong error: '" + message + "' (expected '" + why + "')")
 
 
@@ -264,7 +264,7 @@ def _check_flag_is_cleared(v12: Bool) raises:
         message = String(e)
     var waited_ms = (Int(perf_counter_ns()) - t0) // 1_000_000
     p.close()
-    if message.find("read timed out") < 0:
+    if not ("read timed out" in message):
         raise Error("recv after try_recv: expected a timeout, got '" + message + "'")
     if waited_ms < 100:
         raise Error("recv after try_recv returned after " + String(waited_ms) + " ms: it did not wait")
@@ -442,7 +442,7 @@ def test_max_bytes_must_be_positive() raises:
     except e:
         message = String(e)
     p.close()
-    if message.find("max_bytes") < 0:
+    if not ("max_bytes" in message):
         raise Error("expected an error about max_bytes, got '" + message + "'")
 
 

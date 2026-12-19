@@ -106,7 +106,7 @@ def _expect_error(mut s: TlsSocket, why: String) raises:
         message = String(e)
     if message.byte_length() == 0:
         raise Error("recv succeeded, expected error containing '" + why + "'")
-    if message.find(why) < 0:
+    if not (why in message):
         raise Error("wrong error: '" + message + "' (expected '" + why + "')")
 
 
@@ -230,7 +230,7 @@ def test_timeout_message_not_eof() raises:
     except e:
         message = String(e)
     p.close()
-    if message.find("timed out") < 0 or message.find("connection closed") >= 0:
+    if not ("timed out" in message) or ("connection closed" in message):
         raise Error("timeout error: '" + message + "'")
 
 
@@ -335,7 +335,7 @@ def test_send_to_closed_peer_raises() raises:
     except e:
         message = String(e)
     _ = external_call["close", Int32](p.mine)
-    if message.find("closed by peer") < 0:
+    if not ("closed by peer" in message):
         raise Error("send to a closed peer: '" + message + "'")
     # The socket is now unusable for writes
     var again = String()
@@ -343,7 +343,7 @@ def test_send_to_closed_peer_raises() raises:
         _ = s.send(_bytes("y"))
     except e:
         again = String(e)
-    if again.find("broken") < 0:
+    if not ("broken" in again):
         raise Error("send after a failed write: '" + again + "'")
 
 
@@ -510,7 +510,7 @@ def test_tampered_record_mid_stream() raises:
                 got.append(b)
     except e:
         message = String(e)
-    if message.find("authentication failed") < 0:
+    if not ("authentication failed" in message):
         raise Error("wrong error: " + message)
     if got != good:
         raise Error("got " + String(len(got)) + " bytes; expected exactly the 3000 before the bad record")

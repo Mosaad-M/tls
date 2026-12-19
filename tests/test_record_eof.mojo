@@ -148,7 +148,7 @@ def _expect_recv_all_error(mut s: TlsSocket, why: String, allow_truncation: Bool
         message = String(e)
     if message.byte_length() == 0:
         raise Error("recv_all succeeded, expected error containing '" + why + "'")
-    if message.find(why) < 0:
+    if not (why in message):
         raise Error("wrong error: '" + message + "' (expected '" + why + "')")
 
 
@@ -218,7 +218,7 @@ def _check_eof_without_close_notify(v12: Bool) raises:
     except e:
         message = String(e)
     _close_fd(fd)
-    if message.find("connection closed") < 0:
+    if not ("connection closed" in message):
         raise Error("recv at EOF: '" + message + "' (expected 'connection closed')")
 
 

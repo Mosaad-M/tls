@@ -103,7 +103,7 @@ def test_input_checks() raises:
         cases.append(String(err))
     if len(cases) != 4:
         raise Error("only " + String(len(cases)) + " of 4 bad inputs rejected")
-    if cases[0].find("out of range") < 0 or cases[1].find("odd") < 0 or cases[2].find("zero") < 0 or cases[3].find("too large") < 0:
+    if not ("out of range" in cases[0]) or not ("odd" in cases[1]) or not ("zero" in cases[2]) or not ("too large" in cases[3]):
         raise Error("unexpected messages: " + cases[0] + " | " + cases[1] + " | " + cases[2] + " | " + cases[3])
     # a modulus with leading zero bytes is the same modulus
     var padded: List[UInt8] = [0, 0]

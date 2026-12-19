@@ -440,7 +440,7 @@ def test_cert_verify_rejects_pkcs1() raises:
         _verify_cert_verify_sig(cert, 0x0401, List[UInt8](), List[UInt8]())
     except e:
         message = String(e)
-    if message.find("unsupported sig_scheme") < 0:
+    if not ("unsupported sig_scheme" in message):
         raise Error("rsa_pkcs1_sha256 not rejected as unsupported: '" + message + "'")
 
 
